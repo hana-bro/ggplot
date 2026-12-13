@@ -1,0 +1,94 @@
+---
+title: "Assignment 8"
+author:
+  name: Hanna Brodziak
+  date: 13.12.2026
+  affiliations:
+    id: JU
+    name: Jagiellonian University
+format: 
+  html:
+    df-print: paged
+    tidy: false
+    embed-resources: true
+    theme: lumen
+    toc: true
+    toc-location: left
+editor: visual
+---
+
+## TASK 1
+
+I chose this graph: ![Fig. 1](https://kbroman.org/topten_worstgraphs/kim_fig1.png)
+I wanted my plot to clearly show means of both measurement groups so that reader can easily see the distribution of the data around them.
+
+## TASK 2
+
+Loading the `tidyverse` library. Since there was no dataset available with the original article, I am loading data that I extracted from the figure using WebPlotDigitizer (although I knew about this tool before I never used it until now so I asked Gemini how to extract the data from the barplot, prompt used: i need to get the data used to create this figure, how do i do it with WebPlotDigitalizer?: *figure pasted*). I am dividing it into two groups as it was done in the original article. After that, I am creating a new column and combining the tables using `bind_rows` from `dplyr`(source: https://github.com/rstudio/cheatsheets/blob/main/data-transformation.pdf):
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+my_data <- read.csv("figure_data.csv")
+n13 <- my_data %>% filter(Number<=13)
+View(n13)
+n44 <- my_data %>% filter(Number>13)
+View(n44)
+my_table <- bind_rows(
+  n13 %>% mutate(Phenotype="Phenotype B"),
+  n44 %>% mutate(Phenotype="Phenotype A")
+)
+View(my_table)
+```
+
+Importing more needed packages for creating plots (`ggplot2`) - also interactive: (`plotly`) as well as labelling them neatly (`stringr`):
+
+```{r}
+library(ggplot2)
+library(plotly)
+library(stringr)
+```
+
+Creating a graph. I didn't know how to adjust the title and caption so that it is fully displayed and not cropped in the middle so I asked Gemini how to do it (prompt used: how do i set the size and proportions of the plot to see the whole title and caption?: *code pasted*) and it requested using `stringr` library. I used `stat_summary` to point out where the means are on these plots (seen as diamonds):
+
+```{r}
+my_plot <- ggplot(data= my_table, aes(x=Phenotype, y=Value)) +
+  geom_jitter(height=0, width=0.15, aes(color=Phenotype)) +
+  geom_boxplot(aes(fill = Phenotype), alpha=0.5, outlier.shape = NA) +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 3, color = "red") +
+  facet_wrap(~Phenotype, scales = "free_x") +
+  scale_x_discrete(labels = c("Phenotype A"="n = 44", "Phenotype B"="n = 13")) +
+  labs(title=str_wrap("Distribution of low-density lipoprotein (LDL) particle size in all study subjects (LDL phenotypes A and B)", width = 75), 
+       x="Phenotype groups", 
+       y="Diameter size",
+       caption = str_wrap("Fig. 1 Distribution of low-density lipoprotein (LDL) particle size in all study subjects (LDL phenotypes A and B). LDL phenotype A group (mean size: 269.7 Å, n = 44), subjects with buoyant-mode profiles [peak LDL particle diameter ≥ 264 Å] including intermediate LDL subclass pattern [256 Å≤ peak LDL particle diameter ≤ 263 Å]; LDL phenotype B group (mean size: 248.2 Å, n = 13), subjects with dense-mode profiles [peak LDL particle diameter ≤ 255 Å]", width=105)) +
+  theme(
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.caption = element_text(hjust = 0, size = 9, color = "grey30", margin = margin(t = 10)),
+    plot.margin = margin(t = 10, r = 15, b = 10, l = 10)
+  )
+
+my_plot
+```
+
+## TASK 3
+
+Converting created graph into interactive one (based on: https://plotly-r.com/boxplots) with means as dashed lines:
+
+```{r}
+new_plot <- plot_ly(my_table, x = ~Phenotype, y = ~Value, color = ~Phenotype, type = "box", boxpoints = "all", jitter = 0.25, boxmean=TRUE) %>% 
+  layout(title=str_wrap("Distribution of low-density lipoprotein (LDL) particle size in all study subjects (LDL phenotypes A and B)", width=75), xaxis=list(
+    title="Phenotype groups",
+    tickmode="array",
+    tickvals=c("Phenotype A", "Phenotype B"),
+    ticktext=c("n = 44", "n = 13")
+    ), yaxis=list(title="Diameter size")) 
+new_plot
+```
+
+## TASK 4
+
+I chose this graph because I think that the data that is based on single discrete measurements and means from them presented as many bars isn't a good idea. Means were not actually showed in the graph so comparing both groups properly wasn't visually possible, I think scatter plots combined with boxplots are the best option for displaying given data - now we can see how each measurement is distributed and what is the median and mean in each group.
